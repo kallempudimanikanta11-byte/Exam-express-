@@ -1,4 +1,250 @@
+(() => {
+const style = document.createElement("style");
+style.textContent = `
+body{background:#8fd3ff;min-height:100vh;padding-top:64px;padding-bottom:130px}
+main{background:rgba(255,255,255,.95);border-radius:24px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+button:active{transform:scale(.97)}
+#train{transform:scaleX(-1)}
+#scene{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.sun{position:absolute;top:8px;right:16px;font-size:48px}
+.cloud{position:absolute;left:0;font-size:52px;animation:drift 40s linear infinite}
+.hill{position:absolute;bottom:-90px;width:95%;height:230px;border-radius:50%;background:#6cc970}
+.rail{position:absolute;bottom:0;left:0;right:0;height:24px;border-top:4px solid #555;background:repeating-linear-gradient(90deg,#6b4a2f 0 10px,#b08a5e 10px 26px)}
+.bigtrain{position:absolute;left:0;bottom:22px;font-size:38px;white-space:nowrap;animation:ride 16s linear infinite}
+.float{position:absolute;font-size:34px;font-weight:900;color:#fff;opacity:.85;animation:bob 5s ease-in-out infinite}
+.funbar{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:700;color:#b34700}
+#soundBtn{width:auto;padding:6px 12px;margin:0}
+.sign{display:inline-block;min-width:40px;padding:2px 8px;margin:0 4px;border-radius:12px;color:#fff;font-size:28px;text-align:center}
+#card{background:#e8f4ff;border-radius:14px;padding:12px;margin:10px 0}
+#card:not(.hide){display:flex;gap:12px;align-items:center}
+#card b{font-size:28px;white-space:nowrap}
+#pic{background:#fffbe8;border-radius:14px;padding:12px;margin:8px 0;text-align:center}
+#pic i{display:inline-block;margin:2px}
+.ten{width:12px;height:50px;background:#2f7de1;border-radius:3px}
+.one{width:12px;height:12px;background:#f08a24;border-radius:3px}
+.dot{width:10px;height:10px;background:#d6336c;border-radius:50%}
+.grid{display:grid;justify-content:center}
+.bar{height:26px;background:#ddd;border-radius:13px;overflow:hidden}
+.bar div{height:100%;background:#2fa35a}
+#stars{font-size:46px;text-align:center}
+#options button:nth-child(1){background:#ffecec}
+#options button:nth-child(2){background:#e9f3ff}
+#options button:nth-child(3){background:#fff6d9}
+#options button:nth-child(4){background:#f1eaff}
+#options button.good{background:#c9f2d3}
+#options button.bad{background:#fbcaca}
+.bit{position:fixed;top:-40px;font-size:26px;z-index:9;pointer-events:none;animation:fall 2s ease-in forwards}
+@keyframes drift{from{transform:translateX(-20vw)}to{transform:translateX(110vw)}}
+@keyframes ride{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+@keyframes bob{50%{transform:translateY(-14px)}}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+`;
+document.head.append(style);
 
+// Background
+const scene = document.createElement("div");
+scene.id = "scene";
+scene.setAttribute("aria-hidden", "true");
+scene.innerHTML = '<div class="sun">☀️</div>' +
+  '<div class="cloud" style="top:1%">☁️</div>' +
+  '<div class="cloud" style="top:58%;animation-delay:-18s">☁️</div>' +
+  '<div class="hill" style="left:-30%"></div>' +
+  '<div class="hill" style="right:-35%;background:#4fb158"></div>' +
+  '<div id="floats"></div><div class="rail"></div>' +
+  '<div class="bigtrain">🚂🚃🚃🚃</div>';
+document.body.prepend(scene);
+
+// Subject: icon, sky colours, floating symbols
+const THEMES = {
+  Home: ["🚆", "#3d9bff", "#d9f4ff", ["+", "A", "🔬", "×", "🌍", "?", "💻", "÷"]],
+  English: ["📖", "#f0699b", "#ffe9d6", ["A", "B", "C", "📖", "a", "✏️", "z", "!"]],
+  Grammar: ["✏️", "#e0719f", "#fff0d9", ["is", "am", "are", "✏️", "do", "?", "has", "!"]],
+  Maths: ["🔢", "#2f86f6", "#c9f2ff", ["+", "−", "×", "÷", "=", "%", "1", "9"]],
+  Reasoning: ["🧩", "#7a55d9", "#e6dcff", ["🧩", "?", "💡", "🔺", "🧠", "🔵", "?", "🟨"]],
+  Science: ["🔬", "#14306b", "#7fb2ff", ["🔬", "🧪", "🚀", "🪐", "⚡", "🌱", "🧲", "⭐"]],
+  "General Knowledge": ["🌍", "#ff8a3d", "#ffe7ba", ["🌍", "🏛️", "🗺️", "🏆", "📜", "🐅", "🦚", "🏔️"]],
+  Computer: ["💻", "#0f9aa0", "#c8fbf3", ["💻", "🖱️", "💾", "⌨️", "0", "1", "📱", "🌐"]]
+};
+const SPOTS = [[5, 1], [28, 3], [50, 1], [68, 4], [8, 64], [32, 72], [60, 66], [84, 73]];
+
+function setTheme(name) {
+  const t = THEMES[name] || THEMES.Home;
+  scene.style.background = `linear-gradient(${t[1]}, ${t[2]})`;
+  $("floats").innerHTML = t[3].map((c, i) =>
+    `<span class="float" style="left:${SPOTS[i][0]}%;top:${SPOTS[i][1]}%;animation-delay:-${i}s">${c}</span>`).join("");
+  return t[0];
+}
+
+// Extra parts on the game screen
+const make = (tag, id, cls = "") => {
+  const e = document.createElement(tag);
+  e.id = id;
+  e.className = cls;
+  return e;
+};
+const bar = make("div", "funbar", "funbar"), streakText = make("span", "streak"), soundBtn = make("button", "soundBtn");
+soundBtn.textContent = "🔊 Sound on";
+bar.append(streakText, soundBtn);
+document.querySelector("#game .row").after(bar);
+const card = make("div", "card", "hide"), hintBtn = make("button", "hintBtn", "hide"), pic = make("div", "pic", "hide");
+hintBtn.textContent = "💡 Show me a picture";
+$("question").after(card, hintBtn, pic);
+const stars = make("div", "stars");
+$("result").after(stars);
+
+// Sounds and confetti
+let audio, sound = true, streak = 0;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+soundBtn.onclick = () => {
+  sound = !sound;
+  soundBtn.textContent = sound ? "🔊 Sound on" : "🔇 Sound off";
+};
+function beep(notes) {
+  if (!sound) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    notes.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.12;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      o.connect(g);
+      g.connect(audio.destination);
+      o.start(t);
+      o.stop(t + 0.2);
+    });
+  } catch {}
+}
+function party(n) {
+  if (calm) return;
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement("span");
+    e.className = "bit";
+    e.textContent = pick(["🎉", "⭐", "🎊", "✨"]);
+    e.style.left = rand(0, 92) + "vw";
+    e.style.animationDelay = rand(0, 5) / 10 + "s";
+    document.body.append(e);
+    setTimeout(() => e.remove(), 2700);
+  }
+}
+
+// Maths help
+const SIGN = { "+": "#2fa35a", "−": "#e0443e", "×": "#7a4fd6", "÷": "#e07b12" };
+const HELP = [
+  [/\+.*×/, "✖️➡️➕", "Multiply first, then add."],
+  [/what is x/, "⚖️", "Keep both sides equal. Undo + with −, then undo × with ÷."],
+  [/\+/, "➕", "Add: put the two numbers together."],
+  [/−/, "➖", "Subtract: take the second number away from the first."],
+  [/×/, "✖️", "Multiply: count equal groups."],
+  [/÷/, "➗", "Divide: share into equal groups."],
+  [/% of/, "💯", "Percent means 'out of 100'."],
+  [/average/, "➕➗", "Add all the numbers, then divide by how many there are."],
+  [/How far/, "🚆✖️⏱️", "Distance = speed × time"],
+  [/simple interest/, "💰", "Interest = P × R × T ÷ 100"],
+  [/profit/, "🛍️", "Profit % = profit ÷ cost price × 100"],
+  [/together/, "👷👷", "Time together = (A × B) ÷ (A + B)"],
+  [/ratio/, "🍰", "Add the ratio numbers to find how many equal parts there are."],
+  [/pole/, "🚆➗⏱️", "Speed = length ÷ time. Then × 18/5 for km/h."]
+];
+const blocks = n => '<i class="ten"></i>'.repeat(Math.floor(n / 10)) + '<i class="one"></i>'.repeat(n % 10);
+const dots = n => '<i class="dot"></i>'.repeat(n);
+
+function picture(q) {
+  let m = q.match(/^(\d+) ([+−]) (\d+) = \?$/);
+  if (m) return `<div>${blocks(+m[1])}</div><b class="sign" style="background:${SIGN[m[2]]}">${m[2]}</b><div>${blocks(+m[3])}</div><p>Blue bar = 10, orange block = 1</p>`;
+  m = q.match(/^(\d+) × (\d+) = \?$/);
+  if (m) return `<div class="grid" style="grid-template-columns:repeat(${m[2]},auto)">${dots(m[1] * m[2])}</div><p>${m[1]} rows with ${m[2]} dots in each row</p>`;
+  m = q.match(/^(\d+) ÷ (\d+) = \?$/);
+  if (m) return `<div>${dots(+m[1])}</div><p>Share ${m[1]} dots equally between ${m[2]} plates</p><div>${"🍽️ ".repeat(+m[2])}</div>`;
+  m = q.match(/^What is (\d+)% of (\d+)/);
+  if (m) return `<div class="bar"><div style="width:${m[1]}%"></div></div><p>The full bar is ${m[2]}. The green part is ${m[1]}%.</p>`;
+  return "";
+}
+hintBtn.onclick = () => {
+  pic.classList.remove("hide");
+  hintBtn.classList.add("hide");
+};
+
+function decorate() {
+  const item = questions[index], q = item.q;
+  const name = item.s || (/[+−×÷₹%]|average|km\/h|finishes/.test(q) ? "Maths" : "English");
+  const icon = setTheme(name);
+  if ($("tag")) $("tag").textContent = `${icon} ${name}`;
+  [card, hintBtn, pic].forEach(e => e.classList.add("hide"));
+  if (name !== "Maths") return;
+  const box = $("question");
+  box.textContent = "";
+  q.split(/([+−×÷])/).forEach(part => {
+    if (!SIGN[part]) return box.append(part);
+    const s = document.createElement("span");
+    s.className = "sign";
+    s.style.background = SIGN[part];
+    s.textContent = part;
+    box.append(s);
+  });
+  const help = HELP.find(h => h[0].test(q));
+  if (help) {
+    card.innerHTML = `<b>${help[1]}</b><span>${help[2]}</span>`;
+    card.classList.remove("hide");
+  }
+  pic.innerHTML = picture(q);
+  if (pic.innerHTML) hintBtn.classList.remove("hide");
+}
+
+function showStreak() {
+  streakText.textContent = streak > 1 ? `🔥 ${streak} in a row!` : "";
+}
+
+// Connect the fun parts to the game
+const oldNext = nextQuestion, oldAnswer = answer, oldEnd = endGame;
+nextQuestion = () => {
+  if (index === 0) streak = 0;
+  oldNext();
+  decorate();
+  showStreak();
+};
+answer = choice => {
+  if (answered) return;
+  const before = score;
+  oldAnswer(choice);
+  hintBtn.classList.add("hide");
+  if (score > before) {
+    streak++;
+    beep([523, 659, 784]);
+    party(12);
+  } else {
+    streak = 0;
+    beep([220, 180]);
+  }
+  showStreak();
+};
+endGame = () => {
+  oldEnd();
+  setTheme("Home");
+  const n = score >= 9 ? 3 : score >= 6 ? 2 : score >= 3 ? 1 : 0;
+  stars.textContent = "⭐".repeat(n) || "💪";
+  if (n) {
+    party(n * 12);
+    beep([523, 659, 784, 1047]);
+  }
+};
+setTheme("Home");
+})();
+```
+
+4. If you see ` ```js ` at the top or ` ``` ` at the bottom, delete it. The last line should be `})();`
+5. Tap **Commit changes** twice.
+
+## Step 2: Connect it to your game
+1. Open [index.html in edit mode](https://github.com/kallempudimanikanta11-byte/Exam-express-/edit/main/index.html).
+2. Scroll to the bottom and add the `fun.js` line, so the ending looks like this:
+
+```html
+</script>
+<script src="fun.js"></script>
+</body>
+  </html>
 <!DOCTYPE html>
 <html lang="en">
 <head>
