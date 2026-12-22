@@ -1,0 +1,316 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Express</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0b2a5b;color:#1b2333;padding:16px}
+main{max-width:600px;margin:auto;background:#fff;border-radius:16px;padding:20px}
+h1{margin:0 0 6px;color:#b3141d}
+label{display:block;margin:14px 0;font-weight:600}
+select{width:100%;padding:12px;font-size:16px;margin-top:6px}
+button{width:100%;padding:14px;margin:6px 0;font-size:17px;border-radius:10px;border:2px solid #c5d0e6;background:#f4f7fd;color:#1b2333;cursor:pointer;text-align:left}
+button.main{background:#b3141d;color:#fff;border-color:#b3141d;text-align:center;font-weight:700}
+button.share{background:#137a3d;color:#fff;border-color:#137a3d;text-align:center;font-weight:700}
+button.good{background:#d5f3dc;border-color:#1d8a3b}
+button.bad{background:#fbdcdc;border-color:#c22}
+.track{position:relative;height:44px;border-bottom:4px dashed #888;margin:12px 0}
+#train{position:absolute;left:0;bottom:2px;font-size:28px;transition:left .5s}
+.station{position:absolute;right:0;bottom:2px;font-size:28px}
+.row{display:flex;justify-content:space-between;font-weight:600}
+#question{font-size:21px;font-weight:600;margin:16px 0}
+.note{background:#fff6dc;padding:12px;border-radius:10px;margin:10px 0}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<section id="start">
+  <h1>🚆 Exam Express</h1>
+  <p>Answer 10 questions and drive your train to the station!</p>
+  <label>Subject
+    <select id="subject">
+      <option value="mixed">Mixed</option>
+      <option value="english">English</option>
+      <option value="grammar">Grammar practice</option>
+      <option value="maths">Maths</option>
+    </select>
+  </label>
+  <label>Level
+    <select id="level">
+      <option value="0">Easy</option>
+      <option value="1">Medium</option>
+      <option value="2">Hard</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="timed"> Use a timer</label>
+  <p id="best"></p>
+  <button class="main" id="startBtn">Start</button>
+</section>
+
+<section id="game" class="hide">
+  <div class="row"><span id="count"></span><span id="clock"></span><span id="score"></span></div>
+  <div class="track"><span id="train">🚂</span><span class="station">🚉</span></div>
+  <div id="question"></div>
+  <div id="options"></div>
+  <div id="feedback" class="note hide" aria-live="polite"></div>
+  <button class="main hide" id="nextBtn">Next</button>
+</section>
+
+<section id="end" class="hide">
+  <h1 id="result"></h1>
+  <p id="message"></p>
+  <div id="review"></div>
+  <button class="main" id="againBtn">Play again</button>
+  <button class="share" id="shareBtn">📤 Share on WhatsApp</button>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = a => a[rand(0, a.length - 1)];
+const shuffle = a => {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rand(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+// ENGLISH: question, correct answer, 3 wrong answers, explanation
+const ENGLISH = [
+[
+["She ___ to school every day.","goes","go","going","gone","With he, she or it, the present simple verb takes -s or -es."],
+["What is the opposite of 'hot'?","cold","warm","big","dry","Cold is the opposite of hot."],
+["Choose the correct spelling.","because","becuase","becouse","becaus","The correct spelling is b-e-c-a-u-s-e."],
+["He eats ___ orange every morning.","an","a","many","two","Use 'an' before a vowel sound."],
+["What is the plural of 'child'?","children","childs","childrens","childes","Child has an irregular plural: children."],
+["They ___ playing cricket now.","are","is","am","was","Use 'are' with they."],
+["Which word means the same as 'happy'?","glad","sad","angry","tired","Glad and happy have similar meanings."],
+["The book is ___ the table.","on","of","to","from","Use 'on' for something resting on a surface."],
+["What is the past tense of 'go'?","went","goed","gone","going","Go is irregular: go, went, gone."],
+["This is my brother. ___ name is Ravi.","His","He","Him","Her","'His' shows that something belongs to a male."],
+["What is the opposite of 'early'?","late","fast","soon","first","Late is the opposite of early."],
+["Choose the correct sentence.","He does not like tea.","He do not like tea.","He not like tea.","He does not likes tea.","After 'does not', use the base verb: like."]
+],
+[
+["She has lived here ___ 2015.","since","for","from","by","Use 'since' with a starting point and 'for' with a length of time."],
+["Which word means the same as 'rapid'?","fast","slow","heavy","quiet","Rapid means very fast."],
+["Choose the correct spelling.","necessary","neccessary","necesary","neccesary","Necessary has one c and two s's."],
+["If it rains, we ___ at home.","will stay","stayed","would stayed","staying","For a likely future event: if + present, then will + verb."],
+["What is the opposite of 'ancient'?","modern","old","historic","large","Ancient means very old, so modern is its opposite."],
+["He is good ___ mathematics.","at","on","of","to","We say 'good at' a subject or skill."],
+["Each of the students ___ a book.","has","have","having","are","'Each' is singular, so use 'has'."],
+["This is the ___ building in the city.","tallest","taller","tall","most tall","Use the -est form to compare one thing with all the others."],
+["I ___ my homework yesterday.","finished","finish","have finished","finishing","Use the past simple with a finished time like yesterday."],
+["Which word means the same as 'brave'?","courageous","fearful","lazy","polite","Courageous means brave."],
+["I look forward to ___ you.","meeting","meet","met","meets","'Look forward to' is followed by the -ing form."],
+["The letter ___ by Ravi yesterday.","was written","wrote","is writing","has written","Past passive: was/were + past participle."]
+],
+[
+["Which word means the same as 'abundant'?","plentiful","scarce","tiny","absent","Abundant means available in large amounts."],
+["What is the opposite of 'transparent'?","opaque","clear","shiny","thin","You cannot see through something opaque."],
+["What does 'break the ice' mean?","make people feel relaxed","damage something","feel very cold","end a friendship","It means easing tension when people first meet."],
+["Hardly had I reached the station ___ the train left.","when","than","then","that","The pattern is 'hardly... when'."],
+["If I had known, I ___ you.","would have told","will tell","would told","had told","For an unreal past: if + had known, would have + past participle."],
+["Choose the correct spelling.","accommodation","accomodation","acommodation","accommodasion","Accommodation has a double c and a double m."],
+["A person who cannot read or write is ___.","illiterate","illegible","edible","literate","Illiterate means unable to read or write."],
+["He prefers tea ___ coffee.","to","than","from","by","We say 'prefer one thing to another'."],
+["The news ___ surprising.","was","were","are","have","'News' looks plural but takes a singular verb."],
+["What does 'once in a blue moon' mean?","very rarely","every night","very quickly","once a month","This idiom describes something that seldom happens."],
+["Which word means the same as 'reluctant'?","unwilling","eager","ready","pleased","Reluctant means not wanting to do something."],
+["Change to passive: 'They are building a bridge.'","A bridge is being built.","A bridge is built.","A bridge was being built.","A bridge has been built.","Present continuous passive: is/are being + past participle."]
+]
+];
+
+// GRAMMAR: new sentences are made each time
+const PEOPLE = [["I",0],["You",0],["We",0],["They",0],["My parents",0],["The children",0],["My friends",0],
+  ["He",1],["She",1],["My brother",1],["Ravi",1],["The teacher",1],["My friend",1]];
+const who = () => { const [s, one] = pick(PEOPLE); return { s, one: !!one }; };
+const gram = (q, a, all, why) => ({ q, a, opts: shuffle(all), why });
+const whyS = (w, a) => w.one
+  ? `"${w.s}" is one person (he or she), so use "${a}".`
+  : `Use "${a}" with I, you, we, they and more than one person.`;
+
+const GRAMMAR = [
+[
+() => { const w = who(), a = w.one ? "doesn't" : "don't"; return gram(`${w.s} ___ ${pick(["drink tea", "live in Delhi", "play cricket", "eat meat", "speak French"])}.`, a, ["don't", "doesn't", "isn't", "not"], whyS(w, a)); },
+() => { const [s, one] = pick([["The train", 1], ["This bus", 1], ["The buses", 0], ["These trains", 0]]), a = one ? "doesn't" : "don't"; return gram(`${s} ___ ${pick(["stop here", "run on Sunday", "arrive before noon"])}.`, a, ["don't", "doesn't", "isn't", "not"], one ? `"${s}" is one thing (it), so use "doesn't".` : `"${s}" is more than one (they), so use "don't".`); },
+() => { const w = who(), a = w.one ? "has" : "have"; return gram(`${w.s} ___ ${pick(["a new phone", "two tickets", "a big house", "a red bag"])}.`, a, ["has", "have", "having", "to have"], whyS(w, a)); },
+() => { const w = who(), a = w.s === "I" ? "am" : w.one ? "is" : "are"; return gram(`${w.s} ___ ${pick(["ready", "at home", "very happy", "in the train"])}.`, a, ["am", "is", "are", "be"], "Use 'am' with I, 'is' with one person or thing, and 'are' with you, we, they and more than one."); },
+() => { const [n, a] = pick([["apple", "an"], ["umbrella", "an"], ["orange", "an"], ["egg", "an"], ["book", "a"], ["train", "a"], ["ticket", "a"], ["pencil", "a"]]); return gram(`This is ___ ${n}.`, a, ["a", "an", "am", "are"], "Use 'an' before a vowel sound and 'a' before other sounds."); }
+],
+[
+() => { const w = who(); return gram(`${w.s} ___ go to school yesterday.`, "didn't", ["didn't", "don't", "doesn't", "wasn't"], "Yesterday is in the past, so use 'didn't' with every subject."); },
+() => { const w = who(), a = w.one || w.s === "I" ? "was" : "were"; return gram(`${w.s} ___ ${pick(["at home", "late", "in Mumbai"])} yesterday.`, a, ["was", "were", "is", "are"], "Use 'was' with I, he, she and it. Use 'were' with you, we and they."); },
+() => { const [q, a] = pick([["The class starts ___ 6 o'clock.", "at"], ["The shop closes ___ 9 pm.", "at"], ["We have a test ___ Monday.", "on"], ["The match is ___ 5 March.", "on"], ["My birthday is ___ July.", "in"], ["She was born ___ 2005.", "in"]]); return gram(q, a, ["at", "on", "in", "of"], "Use 'at' for clock times, 'on' for days and dates, and 'in' for months and years."); },
+() => { const [t, a] = pick([["2015", "since"], ["Monday", "since"], ["January", "since"], ["five years", "for"], ["two months", "for"], ["a long time", "for"]]); return gram(`We have lived here ___ ${t}.`, a, ["since", "for", "from", "at"], "Use 'since' with a starting point and 'for' with a length of time."); }
+],
+[
+() => { const w = who(), [b, all, end] = pick([["go", ["go", "went", "goes", "going"], "to work"], ["eat", ["eat", "ate", "eats", "eating"], "breakfast"], ["see", ["see", "saw", "sees", "seeing"], "the train"], ["buy", ["buy", "bought", "buys", "buying"], "a ticket"]]); return gram(`${w.s} didn't ___ ${end}.`, b, all, `After "didn't", use the base verb: "${b}".`); },
+() => { const w = who(), a = w.one ? "has" : "have"; return gram(`${w.s} ___ already ${pick(["eaten lunch", "bought a ticket", "seen this film"])}.`, a, ["has", "have", "is", "are"], whyS(w, a)); },
+() => { const [q, a, n] = pick([["The box of apples ___ heavy.", "is", "box"], ["The list of names ___ long.", "is", "list"], ["The boys in the class ___ ready.", "are", "boys"], ["The seats in this coach ___ full.", "are", "seats"]]); return gram(q, a, ["is", "are", "am", "be"], `The main word is "${n}", so use "${a}".`); }
+]
+];
+
+// MATHS: new numbers are made each time
+function numQ(q, ans, why, pre = "", suf = "") {
+  const set = new Set([ans]);
+  while (set.size < 4) {
+    const step = ans < 20 ? 1 : ans < 200 ? pick([1, 2, 5, 10]) : pick([10, 20, 50]);
+    const v = ans + pick([-3, -2, -1, 1, 2, 3]) * step;
+    if (v > 0) set.add(v);
+  }
+  const show = v => pre + v + suf;
+  return { q, a: show(ans), opts: shuffle([...set]).map(show), why };
+}
+
+const MATHS = [
+[
+() => { const a = rand(12, 89), b = rand(12, 89); return numQ(`${a} + ${b} = ?`, a + b, `${a} + ${b} = ${a + b}`); },
+() => { const b = rand(11, 49), c = rand(5, 50), a = b + c; return numQ(`${a} − ${b} = ?`, c, `Check: ${b} + ${c} = ${a}`); },
+() => { const a = rand(3, 12), b = rand(3, 12); return numQ(`${a} × ${b} = ?`, a * b, `${a} × ${b} = ${a * b}`); },
+() => { const b = rand(2, 12), c = rand(2, 12); return numQ(`${b * c} ÷ ${b} = ?`, c, `Check: ${b} × ${c} = ${b * c}`); }
+],
+[
+() => { const p = pick([5, 10, 15, 20, 25, 40, 50, 75]), n = rand(2, 20) * 20, r = p * n / 100; return numQ(`What is ${p}% of ${n}?`, r, `${p} × ${n} ÷ 100 = ${r}`); },
+() => { const m = rand(10, 40), d = rand(1, 5), e = rand(1, 5), n = [m - d, m + d + e, m - e]; return numQ(`Find the average of ${n.join(", ")}.`, m, `Add them to get ${3 * m}, then divide by 3 to get ${m}.`); },
+() => { const s = rand(4, 12) * 10, t = rand(2, 6); return numQ(`A train travels at ${s} km/h for ${t} hours. How far does it go?`, s * t, `Distance = speed × time = ${s} × ${t} = ${s * t} km`, "", " km"); },
+() => { const a = rand(2, 9), x = rand(2, 12), b = rand(1, 20), c = a * x + b; return numQ(`If ${a}x + ${b} = ${c}, what is x?`, x, `${c} − ${b} = ${a * x}, and ${a * x} ÷ ${a} = ${x}`); },
+() => { const a = rand(5, 30), b = rand(3, 9), c = rand(3, 9); return numQ(`${a} + ${b} × ${c} = ?`, a + b * c, `Multiply first: ${b} × ${c} = ${b * c}. Then add ${a} to get ${a + b * c}.`); }
+],
+[
+() => { const p = rand(5, 50) * 100, r = rand(2, 10), t = rand(2, 5), i = p * r * t / 100; return numQ(`Find the simple interest on ₹${p} at ${r}% per year for ${t} years.`, i, `P × R × T ÷ 100 = ${p} × ${r} × ${t} ÷ 100 = ₹${i}`, "₹"); },
+() => { const c = pick([100, 200, 400, 500]), p = pick([5, 10, 15, 20, 25]), s = c * (100 + p) / 100; return numQ(`An item is bought for ₹${c} and sold for ₹${s}. What is the profit percentage?`, p, `Profit = ₹${s - c}. ${s - c} ÷ ${c} × 100 = ${p}%`, "", "%"); },
+() => { const [a, b, t] = pick([[3, 6, 2], [6, 12, 4], [10, 15, 6], [12, 24, 8], [20, 30, 12], [4, 12, 3]]); return numQ(`A finishes a job in ${a} days and B in ${b} days. How long do they take together?`, t, `Time = (${a} × ${b}) ÷ (${a} + ${b}) = ${t} days`, "", " days"); },
+() => { const [a, b] = pick([[2, 3], [3, 5], [1, 4], [3, 4]]), k = rand(5, 20) * 10, t = (a + b) * k; return numQ(`₹${t} is divided in the ratio ${a}:${b}. What is the larger share?`, b * k, `One part = ${t} ÷ ${a + b} = ${k}. Larger share = ${b} × ${k} = ₹${b * k}`, "₹"); },
+() => { const s = pick([10, 15, 20, 25]), t = rand(6, 15), v = s * 18 / 5; return numQ(`A train ${s * t} m long passes a pole in ${t} seconds. What is its speed in km/h?`, v, `${s * t} ÷ ${t} = ${s} m/s. ${s} × 18/5 = ${v} km/h`, "", " km/h"); }
+]
+];
+
+const TOTAL = 10, SECONDS = [30, 45, 60];
+// How many questions of each type: [English, Grammar, Maths]
+const MIX = { mixed: [3, 3, 4], english: [6, 4, 0], grammar: [0, 10, 0], maths: [0, 0, 10] };
+let questions, index, score, wrong, timer, answered, level, subject;
+
+function makeUnique(makers, n) {
+  const seen = new Set(), out = [];
+  while (out.length < n) {
+    const item = pick(makers)();
+    if (!seen.has(item.q)) { seen.add(item.q); out.push(item); }
+  }
+  return out;
+}
+
+function buildQuestions() {
+  const [e, g, m] = MIX[subject];
+  const english = shuffle(ENGLISH[level]).slice(0, e).map(x => ({
+    q: x[0], a: x[1], opts: shuffle(x.slice(1, 5)), why: x[5]
+  }));
+  return shuffle([...english, ...makeUnique(GRAMMAR[level], g), ...makeUnique(MATHS[level], m)]);
+}
+
+function show(id) {
+  ["start", "game", "end"].forEach(s => $(s).classList.toggle("hide", s !== id));
+}
+
+const bestKey = () => `express-${$("subject").value}-${$("level").value}`;
+function getBest() { try { return Number(localStorage.getItem(bestKey())) || 0; } catch { return 0; } }
+function saveBest(v) { try { localStorage.setItem(bestKey(), v); } catch {} }
+function showBest() { $("best").textContent = `🏆 Best score: ${getBest()}/${TOTAL}`; }
+
+function startGame() {
+  subject = $("subject").value;
+  level = Number($("level").value);
+  questions = buildQuestions();
+  index = 0; score = 0; wrong = [];
+  show("game");
+  nextQuestion();
+}
+
+function updateStatus() {
+  $("count").textContent = `Question ${index + 1}/${TOTAL}`;
+  $("score").textContent = `Score: ${score}`;
+  $("train").style.left = `${score / TOTAL * 82}%`;
+}
+
+function nextQuestion() {
+  answered = false;
+  const item = questions[index];
+  updateStatus();
+  $("question").textContent = item.q;
+  $("options").innerHTML = "";
+  $("feedback").classList.add("hide");
+  $("nextBtn").classList.add("hide");
+  item.opts.forEach(o => {
+    const b = document.createElement("button");
+    b.textContent = o;
+    b.onclick = () => answer(o);
+    $("options").append(b);
+  });
+  clearInterval(timer);
+  $("clock").textContent = "";
+  if ($("timed").checked) {
+    let left = SECONDS[level];
+    $("clock").textContent = `⏱ ${left}`;
+    timer = setInterval(() => {
+      left--;
+      $("clock").textContent = `⏱ ${left}`;
+      if (left <= 0) answer(null);
+    }, 1000);
+  }
+}
+
+function answer(choice) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timer);
+  const item = questions[index], correct = choice === item.a;
+  if (correct) score++; else wrong.push(item);
+  [...$("options").children].forEach(b => {
+    b.disabled = true;
+    if (b.textContent === item.a) b.classList.add("good");
+    else if (b.textContent === choice) b.classList.add("bad");
+  });
+  const start = correct ? "✅ Correct! " : choice === null ? `⏰ Time's up! The answer is: ${item.a} — ` : `❌ The answer is: ${item.a} — `;
+  $("feedback").textContent = start + item.why;
+  $("feedback").classList.remove("hide");
+  $("nextBtn").textContent = index === TOTAL - 1 ? "See result" : "Next";
+  $("nextBtn").classList.remove("hide");
+  updateStatus();
+  $("nextBtn").focus();
+}
+
+function endGame() {
+  show("end");
+  const isBest = score > getBest();
+  if (isBest) saveBest(score);
+  $("result").textContent = `You scored ${score}/${TOTAL}`;
+  $("message").textContent = (isBest ? "🏆 New best score! " : "") +
+    (score >= 8 ? "Excellent! Try a harder level next." : score >= 5 ? "Good work! Review your mistakes and try again." : "Keep practising. Read the explanations below, then try again.");
+  $("review").innerHTML = "";
+  wrong.forEach(w => {
+    const d = document.createElement("div");
+    d.className = "note";
+    d.textContent = `${w.q} → ${w.a} — ${w.why}`;
+    $("review").append(d);
+  });
+}
+
+$("startBtn").onclick = startGame;
+$("nextBtn").onclick = () => { index++; index < TOTAL ? nextQuestion() : endGame(); };
+$("againBtn").onclick = () => { showBest(); show("start"); };
+$("shareBtn").onclick = () => {
+  const text = `I scored ${score}/${TOTAL} on Exam Express! Can you beat me? ${location.href}`;
+  window.open("https://wa.me/?text=" + encodeURIComponent(text));
+};
+$("subject").onchange = $("level").onchange = showBest;
+showBest();
+</script>
+</body>
+</html>
