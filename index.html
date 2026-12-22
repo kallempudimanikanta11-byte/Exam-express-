@@ -1,562 +1,321 @@
-(() => {
-const style = document.createElement("style");
-style.textContent = `
-body{background:#8fd3ff;min-height:100vh;padding-top:64px;padding-bottom:130px}
-main{background:rgba(255,255,255,.95);border-radius:24px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
-button:active{transform:scale(.97)}
-#train{transform:scaleX(-1)}
-#scene{position:fixed;inset:0;z-index:-1;overflow:hidden}
-.sun{position:absolute;top:8px;right:16px;font-size:48px}
-.cloud{position:absolute;left:0;font-size:52px;animation:drift 40s linear infinite}
-.hill{position:absolute;bottom:-90px;width:95%;height:230px;border-radius:50%;background:#6cc970}
-.rail{position:absolute;bottom:0;left:0;right:0;height:24px;border-top:4px solid #555;background:repeating-linear-gradient(90deg,#6b4a2f 0 10px,#b08a5e 10px 26px)}
-.bigtrain{position:absolute;left:0;bottom:22px;font-size:38px;white-space:nowrap;animation:ride 16s linear infinite}
-.float{position:absolute;font-size:34px;font-weight:900;color:#fff;opacity:.85;animation:bob 5s ease-in-out infinite}
-.funbar{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:700;color:#b34700}
-#soundBtn{width:auto;padding:6px 12px;margin:0}
-.sign{display:inline-block;min-width:40px;padding:2px 8px;margin:0 4px;border-radius:12px;color:#fff;font-size:28px;text-align:center}
-#card{background:#e8f4ff;border-radius:14px;padding:12px;margin:10px 0}
-#card:not(.hide){display:flex;gap:12px;align-items:center}
-#card b{font-size:28px;white-space:nowrap}
-#pic{background:#fffbe8;border-radius:14px;padding:12px;margin:8px 0;text-align:center}
-#pic i{display:inline-block;margin:2px}
-.ten{width:12px;height:50px;background:#2f7de1;border-radius:3px}
-.one{width:12px;height:12px;background:#f08a24;border-radius:3px}
-.dot{width:10px;height:10px;background:#d6336c;border-radius:50%}
-.grid{display:grid;justify-content:center}
-.bar{height:26px;background:#ddd;border-radius:13px;overflow:hidden}
-.bar div{height:100%;background:#2fa35a}
-#stars{font-size:46px;text-align:center}
-#options button:nth-child(1){background:#ffecec}
-#options button:nth-child(2){background:#e9f3ff}
-#options button:nth-child(3){background:#fff6d9}
-#options button:nth-child(4){background:#f1eaff}
-#options button.good{background:#c9f2d3}
-#options button.bad{background:#fbcaca}
-.bit{position:fixed;top:-40px;font-size:26px;z-index:9;pointer-events:none;animation:fall 2s ease-in forwards}
-@keyframes drift{from{transform:translateX(-20vw)}to{transform:translateX(110vw)}}
-@keyframes ride{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
-@keyframes bob{50%{transform:translateY(-14px)}}
-@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-`;
-document.head.append(style);
-
-// Background
-const scene = document.createElement("div");
-scene.id = "scene";
-scene.setAttribute("aria-hidden", "true");
-scene.innerHTML = '<div class="sun">☀️</div>' +
-  '<div class="cloud" style="top:1%">☁️</div>' +
-  '<div class="cloud" style="top:58%;animation-delay:-18s">☁️</div>' +
-  '<div class="hill" style="left:-30%"></div>' +
-  '<div class="hill" style="right:-35%;background:#4fb158"></div>' +
-  '<div id="floats"></div><div class="rail"></div>' +
-  '<div class="bigtrain">🚂🚃🚃🚃</div>';
-document.body.prepend(scene);
-
-// Subject: icon, sky colours, floating symbols
-const THEMES = {
-  Home: ["🚆", "#3d9bff", "#d9f4ff", ["+", "A", "🔬", "×", "🌍", "?", "💻", "÷"]],
-  English: ["📖", "#f0699b", "#ffe9d6", ["A", "B", "C", "📖", "a", "✏️", "z", "!"]],
-  Grammar: ["✏️", "#e0719f", "#fff0d9", ["is", "am", "are", "✏️", "do", "?", "has", "!"]],
-  Maths: ["🔢", "#2f86f6", "#c9f2ff", ["+", "−", "×", "÷", "=", "%", "1", "9"]],
-  Reasoning: ["🧩", "#7a55d9", "#e6dcff", ["🧩", "?", "💡", "🔺", "🧠", "🔵", "?", "🟨"]],
-  Science: ["🔬", "#14306b", "#7fb2ff", ["🔬", "🧪", "🚀", "🪐", "⚡", "🌱", "🧲", "⭐"]],
-  "General Knowledge": ["🌍", "#ff8a3d", "#ffe7ba", ["🌍", "🏛️", "🗺️", "🏆", "📜", "🐅", "🦚", "🏔️"]],
-  Computer: ["💻", "#0f9aa0", "#c8fbf3", ["💻", "🖱️", "💾", "⌨️", "0", "1", "📱", "🌐"]]
-};
-const SPOTS = [[5, 1], [28, 3], [50, 1], [68, 4], [8, 64], [32, 72], [60, 66], [84, 73]];
-
-function setTheme(name) {
-  const t = THEMES[name] || THEMES.Home;
-  scene.style.background = `linear-gradient(${t[1]}, ${t[2]})`;
-  $("floats").innerHTML = t[3].map((c, i) =>
-    `<span class="float" style="left:${SPOTS[i][0]}%;top:${SPOTS[i][1]}%;animation-delay:-${i}s">${c}</span>`).join("");
-  return t[0];
-}
-
-// Extra parts on the game screen
-const make = (tag, id, cls = "") => {
-  const e = document.createElement(tag);
-  e.id = id;
-  e.className = cls;
-  return e;
-};
-const bar = make("div", "funbar", "funbar"), streakText = make("span", "streak"), soundBtn = make("button", "soundBtn");
-soundBtn.textContent = "🔊 Sound on";
-bar.append(streakText, soundBtn);
-document.querySelector("#game .row").after(bar);
-const card = make("div", "card", "hide"), hintBtn = make("button", "hintBtn", "hide"), pic = make("div", "pic", "hide");
-hintBtn.textContent = "💡 Show me a picture";
-$("question").after(card, hintBtn, pic);
-const stars = make("div", "stars");
-$("result").after(stars);
-
-// Sounds and confetti
-let audio, sound = true, streak = 0;
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-soundBtn.onclick = () => {
-  sound = !sound;
-  soundBtn.textContent = sound ? "🔊 Sound on" : "🔇 Sound off";
-};
-function beep(notes) {
-  if (!sound) return;
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    notes.forEach((f, i) => {
-      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.12;
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.12, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-      o.connect(g);
-      g.connect(audio.destination);
-      o.start(t);
-      o.stop(t + 0.2);
-    });
-  } catch {}
-}
-function party(n) {
-  if (calm) return;
-  for (let i = 0; i < n; i++) {
-    const e = document.createElement("span");
-    e.className = "bit";
-    e.textContent = pick(["🎉", "⭐", "🎊", "✨"]);
-    e.style.left = rand(0, 92) + "vw";
-    e.style.animationDelay = rand(0, 5) / 10 + "s";
-    document.body.append(e);
-    setTimeout(() => e.remove(), 2700);
-  }
-}
-
-// Maths help
-const SIGN = { "+": "#2fa35a", "−": "#e0443e", "×": "#7a4fd6", "÷": "#e07b12" };
-const HELP = [
-  [/\+.*×/, "✖️➡️➕", "Multiply first, then add."],
-  [/what is x/, "⚖️", "Keep both sides equal. Undo + with −, then undo × with ÷."],
-  [/\+/, "➕", "Add: put the two numbers together."],
-  [/−/, "➖", "Subtract: take the second number away from the first."],
-  [/×/, "✖️", "Multiply: count equal groups."],
-  [/÷/, "➗", "Divide: share into equal groups."],
-  [/% of/, "💯", "Percent means 'out of 100'."],
-  [/average/, "➕➗", "Add all the numbers, then divide by how many there are."],
-  [/How far/, "🚆✖️⏱️", "Distance = speed × time"],
-  [/simple interest/, "💰", "Interest = P × R × T ÷ 100"],
-  [/profit/, "🛍️", "Profit % = profit ÷ cost price × 100"],
-  [/together/, "👷👷", "Time together = (A × B) ÷ (A + B)"],
-  [/ratio/, "🍰", "Add the ratio numbers to find how many equal parts there are."],
-  [/pole/, "🚆➗⏱️", "Speed = length ÷ time. Then × 18/5 for km/h."]
-];
-const blocks = n => '<i class="ten"></i>'.repeat(Math.floor(n / 10)) + '<i class="one"></i>'.repeat(n % 10);
-const dots = n => '<i class="dot"></i>'.repeat(n);
-
-function picture(q) {
-  let m = q.match(/^(\d+) ([+−]) (\d+) = \?$/);
-  if (m) return `<div>${blocks(+m[1])}</div><b class="sign" style="background:${SIGN[m[2]]}">${m[2]}</b><div>${blocks(+m[3])}</div><p>Blue bar = 10, orange block = 1</p>`;
-  m = q.match(/^(\d+) × (\d+) = \?$/);
-  if (m) return `<div class="grid" style="grid-template-columns:repeat(${m[2]},auto)">${dots(m[1] * m[2])}</div><p>${m[1]} rows with ${m[2]} dots in each row</p>`;
-  m = q.match(/^(\d+) ÷ (\d+) = \?$/);
-  if (m) return `<div>${dots(+m[1])}</div><p>Share ${m[1]} dots equally between ${m[2]} plates</p><div>${"🍽️ ".repeat(+m[2])}</div>`;
-  m = q.match(/^What is (\d+)% of (\d+)/);
-  if (m) return `<div class="bar"><div style="width:${m[1]}%"></div></div><p>The full bar is ${m[2]}. The green part is ${m[1]}%.</p>`;
-  return "";
-}
-hintBtn.onclick = () => {
-  pic.classList.remove("hide");
-  hintBtn.classList.add("hide");
-};
-
-function decorate() {
-  const item = questions[index], q = item.q;
-  const name = item.s || (/[+−×÷₹%]|average|km\/h|finishes/.test(q) ? "Maths" : "English");
-  const icon = setTheme(name);
-  if ($("tag")) $("tag").textContent = `${icon} ${name}`;
-  [card, hintBtn, pic].forEach(e => e.classList.add("hide"));
-  if (name !== "Maths") return;
-  const box = $("question");
-  box.textContent = "";
-  q.split(/([+−×÷])/).forEach(part => {
-    if (!SIGN[part]) return box.append(part);
-    const s = document.createElement("span");
-    s.className = "sign";
-    s.style.background = SIGN[part];
-    s.textContent = part;
-    box.append(s);
-  });
-  const help = HELP.find(h => h[0].test(q));
-  if (help) {
-    card.innerHTML = `<b>${help[1]}</b><span>${help[2]}</span>`;
-    card.classList.remove("hide");
-  }
-  pic.innerHTML = picture(q);
-  if (pic.innerHTML) hintBtn.classList.remove("hide");
-}
-
-function showStreak() {
-  streakText.textContent = streak > 1 ? `🔥 ${streak} in a row!` : "";
-}
-
-// Connect the fun parts to the game
-const oldNext = nextQuestion, oldAnswer = answer, oldEnd = endGame;
-nextQuestion = () => {
-  if (index === 0) streak = 0;
-  oldNext();
-  decorate();
-  showStreak();
-};
-answer = choice => {
-  if (answered) return;
-  const before = score;
-  oldAnswer(choice);
-  hintBtn.classList.add("hide");
-  if (score > before) {
-    streak++;
-    beep([523, 659, 784]);
-    party(12);
-  } else {
-    streak = 0;
-    beep([220, 180]);
-  }
-  showStreak();
-};
-endGame = () => {
-  oldEnd();
-  setTheme("Home");
-  const n = score >= 9 ? 3 : score >= 6 ? 2 : score >= 3 ? 1 : 0;
-  stars.textContent = "⭐".repeat(n) || "💪";
-  if (n) {
-    party(n * 12);
-    beep([523, 659, 784, 1047]);
-  }
-};
-setTheme("Home");
-})();
-```
-
-4. If you see ` ```js ` at the top or ` ``` ` at the bottom, delete it. The last line should be `})();`
-5. Tap **Commit changes** twice.
-
-## Step 2: Connect it to your game
-1. Open [index.html in edit mode](https://github.com/kallempudimanikanta11-byte/Exam-express-/edit/main/index.html).
-2. Scroll to the bottom and add the `fun.js` line, so the ending looks like this:
-
-```html
-</script>
-<script src="fun.js"></script>
-</body>
-  </html>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exam Express</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🚂 Exam Express – Play & Learn</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0b2a5b;color:#1b2333;padding:16px}
-main{max-width:600px;margin:auto;background:#fff;border-radius:16px;padding:20px}
-h1{margin:0 0 6px;color:#b3141d}
-label{display:block;margin:14px 0;font-weight:600}
-select{width:100%;padding:12px;font-size:16px;margin-top:6px}
-button{width:100%;padding:14px;margin:6px 0;font-size:17px;border-radius:10px;border:2px solid #c5d0e6;background:#f4f7fd;color:#1b2333;cursor:pointer;text-align:left}
-button.main{background:#b3141d;color:#fff;border-color:#b3141d;text-align:center;font-weight:700}
-button.share{background:#137a3d;color:#fff;border-color:#137a3d;text-align:center;font-weight:700}
-button.good{background:#d5f3dc;border-color:#1d8a3b}
-button.bad{background:#fbdcdc;border-color:#c22}
-.track{position:relative;height:44px;border-bottom:4px dashed #888;margin:12px 0}
-#train{position:absolute;left:0;bottom:2px;font-size:28px;transition:left .5s}
-.station{position:absolute;right:0;bottom:2px;font-size:28px}
-.row{display:flex;justify-content:space-between;font-weight:600}
-#question{font-size:21px;font-weight:600;margin:16px 0}
-.note{background:#fff6dc;padding:12px;border-radius:10px;margin:10px 0}
-.hide{display:none}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:system-ui,'Segoe UI',Arial,sans-serif;
+    min-height:100vh;color:#fff;overflow-x:hidden;
+    background:linear-gradient(-45deg,#ff512f,#dd2476,#4776e6,#00b09b);
+    background-size:400% 400%;
+    animation:bgMove 12s ease infinite;
+  }
+  @keyframes bgMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  .float{position:fixed;font-size:30px;opacity:.3;animation:floatUp 9s linear infinite;pointer-events:none;z-index:0}
+  @keyframes floatUp{from{transform:translateY(110vh) rotate(0)}to{transform:translateY(-10vh) rotate(360deg)}}
+  main{max-width:600px;margin:auto;padding:16px;position:relative;z-index:1}
+  h1{text-align:center;font-size:30px;text-shadow:0 3px 8px rgba(0,0,0,.35);margin:6px 0}
+  .sub{text-align:center;font-size:15px;opacity:.95;margin-bottom:12px}
+  .card{
+    background:rgba(255,255,255,.16);border-radius:22px;padding:20px;margin-top:12px;
+    backdrop-filter:blur(10px);box-shadow:0 10px 28px rgba(0,0,0,.25);
+    border:2px solid rgba(255,255,255,.3);
+  }
+  .subjects{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .subjects button{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    padding:15px 10px;font-size:15px;font-weight:700;border:0;border-radius:16px;cursor:pointer;
+    background:#fff;color:#1e1b4b;box-shadow:0 4px 0 rgba(0,0,0,.2);transition:transform .1s;
+  }
+  .subjects button.full{grid-column:span 2;background:#fef08a;color:#713f12;font-size:17px}
+  .subjects button:active{transform:translateY(3px)}
+  .icon{font-size:28px}
+  .best{text-align:center;margin-top:14px;font-weight:700;background:rgba(0,0,0,.2);padding:8px;border-radius:12px}
+  .top{display:flex;justify-content:space-between;font-weight:700;font-size:15px;background:rgba(0,0,0,.22);padding:8px 14px;border-radius:12px}
+  .track{position:relative;height:28px;margin:12px 0 8px;border-bottom:3px dashed rgba(255,255,255,.6)}
+  .train{position:absolute;bottom:2px;left:0%;font-size:24px;transition:left .4s ease}
+  .station{position:absolute;right:0;bottom:2px;font-size:22px}
+  .opBox{text-align:center;margin:8px 0}
+  .bigOp{font-size:48px;line-height:1.1;text-shadow:0 4px 10px rgba(0,0,0,.3)}
+  .opTag{display:inline-block;margin-top:4px;padding:3px 12px;border-radius:20px;background:rgba(0,0,0,.25);font-size:13px;font-weight:700}
+  #q{font-size:20px;margin:10px 0 14px;text-align:center;line-height:1.35}
+  .opt{
+    display:block;width:100%;margin:9px 0;padding:14px 16px;font-size:16px;font-weight:600;
+    border:0;border-radius:14px;background:rgba(30,27,75,.85);color:#fff;cursor:pointer;text-align:left;
+    box-shadow:0 4px 0 rgba(0,0,0,.3);transition:transform .1s;
+  }
+  .opt:active{transform:translateY(2px)}
+  .opt.correct{background:#16a34a!important}
+  .opt.wrong{background:#dc2626!important}
+  .explain{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.28);font-size:14px;text-align:center}
+  .btn{
+    display:inline-block;width:100%;margin-top:12px;padding:14px;border:0;border-radius:14px;
+    background:#f59e0b;color:#fff;font-size:17px;font-weight:700;cursor:pointer;
+    box-shadow:0 4px 0 #b45309;
+  }
+  .btn.green{background:#16a34a;box-shadow:0 4px 0 #14532d}
+  .btn:active{transform:translateY(3px)}
+  .hidden{display:none!important}
+  .big{font-size:25px;text-align:center;margin-bottom:6px}
+  .note{background:rgba(0,0,0,.24);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px;border-left:4px solid #fde047}
+  #pop{
+    position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);
+    font-size:40px;font-weight:800;pointer-events:none;opacity:0;z-index:20;
+    text-shadow:0 4px 12px rgba(0,0,0,.5);
+  }
+  .showPop{animation:popAnim .85s ease}
+  @keyframes popAnim{0%{opacity:1;transform:translate(-50%,-50%) scale(.5)}50%{opacity:1;transform:translate(-50%,-55%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-85%) scale(1)}}
 </style>
 </head>
 <body>
+<div id="pop"></div>
+
 <main>
-<section id="start">
-  <h1>🚆 Exam Express</h1>
-  <p>Answer 10 questions and drive your train to the station!</p>
-  <label>Subject
-    <select id="subject">
-      <option value="mixed">Mixed</option>
-      <option value="english">English</option>
-      <option value="grammar">Grammar practice</option>
-      <option value="maths">Maths</option>
-    </select>
-  </label>
-  <label>Level
-    <select id="level">
-      <option value="0">Easy</option>
-      <option value="1">Medium</option>
-      <option value="2">Hard</option>
-    </select>
-  </label>
-  <label><input type="checkbox" id="timed"> Use a timer</label>
-  <p id="best"></p>
-  <button class="main" id="startBtn">Start</button>
-</section>
+  <h1>🚂 Exam Express</h1>
+  <p class="sub">Pick a subject & drive your train to the station! ✨</p>
 
-<section id="game" class="hide">
-  <div class="row"><span id="count"></span><span id="clock"></span><span id="score"></span></div>
-  <div class="track"><span id="train">🚂</span><span class="station">🚉</span></div>
-  <div id="question"></div>
-  <div id="options"></div>
-  <div id="feedback" class="note hide" aria-live="polite"></div>
-  <button class="main hide" id="nextBtn">Next</button>
-</section>
+  <div class="card" id="home">
+    <div class="subjects">
+      <button onclick="start('english')"><span class="icon">📝</span>English</button>
+      <button onclick="start('maths')"><span class="icon">➕➖</span>Maths ✖️➗</button>
+      <button onclick="start('science')"><span class="icon">🔬</span>Science</button>
+      <button onclick="start('geography')"><span class="icon">🌍</span>Geography</button>
+      <button onclick="start('history')"><span class="icon">🏛️</span>History</button>
+      <button onclick="start('gk')"><span class="icon">💡</span>GK & News</button>
+      <button onclick="start('railway')"><span class="icon">🚂</span>Railway GK</button>
+      <button onclick="start('mixed')" class="full">⚡ Mixed – All Subjects!</button>
+    </div>
+    <div class="best" id="bestScore">🏆 Best Score: 0</div>
+  </div>
 
-<section id="end" class="hide">
-  <h1 id="result"></h1>
-  <p id="message"></p>
-  <div id="review"></div>
-  <button class="main" id="againBtn">Play again</button>
-  <button class="share" id="shareBtn">📤 Share on WhatsApp</button>
-</section>
+  <div class="card hidden" id="quiz">
+    <div class="top">
+      <span id="qnum">Q 1/8</span>
+      <span>⭐ <span id="score">0</span> &nbsp; 🔥 <span id="streak">0</span></span>
+    </div>
+    <div class="track">
+      <span class="train" id="train">🚂</span>
+      <span class="station">🚉</span>
+    </div>
+    <div class="opBox">
+      <div class="bigOp" id="bigOp"></div>
+      <div class="opTag" id="opTag"></div>
+    </div>
+    <h2 id="q"></h2>
+    <div id="opts"></div>
+    <div class="explain hidden" id="explain"></div>
+    <button class="btn hidden" id="nextBtn">Next Question ➜</button>
+  </div>
+
+  <div class="card hidden" id="end">
+    <h2 class="big" id="result"></h2>
+    <p id="message" style="text-align:center;font-size:17px;margin-bottom:10px"></p>
+    <div id="review"></div>
+    <button class="btn" onclick="goHome()">🏠 Choose Another Subject</button>
+    <button class="btn green" id="shareBtn">📤 Share Score on WhatsApp</button>
+  </div>
 </main>
 
 <script>
-const $ = id => document.getElementById(id);
-const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
-const pick = a => a[rand(0, a.length - 1)];
-const shuffle = a => {
-  a = [...a];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = rand(0, i);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
+const $=id=>document.getElementById(id);
+
+["🎈","⭐","🚂","➕","✖️","📚","🧠","✨","🚀","🌈"].forEach(e=>{
+  const s=document.createElement("span");
+  s.className="float";s.textContent=e;
+  s.style.left=Math.random()*92+"vw";
+  s.style.animationDuration=(7+Math.random()*6)+"s";
+  s.style.animationDelay=Math.random()*5+"s";
+  document.body.appendChild(s);
+});
+
+const bank={
+  english:[
+    {q:"Choose the correct spelling:",o:["Definately","Definitely","Definetly","Defenitely"],a:1,w:"Definitely = definite + ly",op:"🔤",tag:"Spelling"},
+    {q:"'Each of the students ___ responsible.'",o:["are","is","were","have been"],a:1,w:"'Each' is singular, so use 'is'",op:"✏️",tag:"Grammar"},
+    {q:"Synonym (same meaning) of 'happy':",o:["Sad","Joyful","Angry","Tired"],a:1,w:"Joyful means happy!",op:"😊",tag:"Vocabulary"},
+    {q:"Choose the correct sentence:",o:["Lets go its sunny","Let's go; it's sunny.","Lets go, its sunny","Let's go its sunny"],a:1,w:"Use apostrophes in Let's & it's",op:"📝",tag:"Punctuation"},
+    {q:"Antonym (opposite) of 'brave':",o:["Cowardly","Strong","Bold","Fearless"],a:0,w:"Opposite of brave is cowardly",op:"🦁",tag:"Opposite"},
+    {q:"'The books ___ on the table.'",o:["is","are","was","be"],a:1,w:"'Books' is plural, so use 'are'",op:"📚",tag:"Grammar"},
+    {q:"Choose the correct spelling:",o:["Occured","Occurred","Occur","Occuring"],a:1,w:"Occurred has double 'r'",op:"🔤",tag:"Spelling"},
+    {q:"'She ___ English every day.'",o:["study","studies","studied","studying"],a:1,w:"With he/she/it, add -s: studies",op:"✏️",tag:"Tense"}
+  ],
+  maths:[
+    {q:"15 + 27 = ?",o:["42","41","43","52"],a:0,w:"15 + 27 = 42",op:"➕",tag:"Addition (+)"},
+    {q:"144 − 68 = ?",o:["76","86","66","96"],a:0,w:"144 − 68 = 76",op:"➖",tag:"Subtraction (−)"},
+    {q:"12 × 8 = ?",o:["86","96","98","104"],a:1,w:"10×8 = 80 and 2×8 = 16 → 96",op:"✖️",tag:"Multiply (×)"},
+    {q:"Half of 84 (84 ÷ 2) = ?",o:["42","44","40","48"],a:0,w:"84 ÷ 2 = 42",op:"➗",tag:"Divide (÷)"},
+    {q:"25% of 80 = ?",o:["20","25","40","16"],a:0,w:"25% is 1/4, so 80 ÷ 4 = 20",op:"💯",tag:"Percentage (%)"},
+    {q:"10% of 500 = ?",o:["5","50","100","55"],a:1,w:"10% means divide by 10 → 50",op:"💯",tag:"Percentage (%)"},
+    {q:"7 × 9 = ?",o:["63","56","67","72"],a:0,w:"7 × 9 = 63",op:"✖️",tag:"Multiply (×)"},
+    {q:"65 + 48 = ?",o:["103","113","123","111"],a:1,w:"60+40=100 and 5+8=13 → 113",op:"➕",tag:"Addition (+)"}
+  ],
+  science:[
+    {q:"Chemical formula of water:",o:["O2","H2O","CO2","NaCl"],a:1,w:"Water is H₂O",op:"💧",tag:"Chemistry"},
+    {q:"Planet closest to the Sun:",o:["Venus","Earth","Mercury","Mars"],a:2,w:"Mercury is closest to the Sun",op:"🪐",tag:"Space"},
+    {q:"Gas plants absorb for photosynthesis:",o:["Oxygen","Nitrogen","Carbon dioxide","Hydrogen"],a:2,w:"Plants take in CO₂ and give O₂",op:"🌱",tag:"Biology"},
+    {q:"Unit of electric current:",o:["Volt","Watt","Ampere","Ohm"],a:2,w:"Electric current is measured in Amperes (A)",op:"⚡",tag:"Physics"},
+    {q:"Powerhouse of the cell:",o:["Nucleus","Ribosome","Mitochondria","Vacuole"],a:2,w:"Mitochondria produces energy",op:"🔋",tag:"Biology"},
+    {q:"H2SO4 is commonly called:",o:["Salt","Sulphuric acid","Hydrochloric acid","Nitric acid"],a:1,w:"H₂SO₄ is sulphuric acid",op:"🧪",tag:"Chemistry"},
+    {q:"Which blood cells fight infection?",o:["RBC","Platelets","WBC","Plasma"],a:2,w:"WBC (White Blood Cells) fight germs",op:"🛡️",tag:"Human Body"},
+    {q:"Humans breathe in which gas to live?",o:["Oxygen","Carbon dioxide","Helium","Nitrogen"],a:0,w:"We need Oxygen (O₂) to breathe",op:"🌬️",tag:"Biology"}
+  ],
+  geography:[
+    {q:"Capital of India:",o:["Mumbai","New Delhi","Kolkata","Chennai"],a:1,w:"New Delhi is the capital of India",op:"🇮🇳",tag:"India"},
+    {q:"Largest ocean in the world:",o:["Atlantic","Indian","Arctic","Pacific"],a:3,w:"Pacific Ocean is the largest",op:"🌊",tag:"Oceans"},
+    {q:"Which desert is in India?",o:["Sahara","Thar","Gobi","Kalahari"],a:1,w:"Thar Desert is in Rajasthan",op:"🏜️",tag:"Landforms"},
+    {q:"Mount Everest is in which country?",o:["India","Nepal","Bhutan","Sri Lanka"],a:1,w:"Mount Everest is in Nepal",op:"🏔️",tag:"Mountains"},
+    {q:"The Sun rises in the:",o:["West","East","North","South"],a:1,w:"The Sun rises in the East",op:"🌅",tag:"Directions"},
+    {q:"Largest Indian state by area:",o:["Maharashtra","Rajasthan","Madhya Pradesh","UP"],a:1,w:"Rajasthan is the largest state by area",op:"🗺️",tag:"India"},
+    {q:"Which continent has the most countries?",o:["Asia","Africa","Europe","South America"],a:1,w:"Africa has 54 countries",op:"🌍",tag:"World"},
+    {q:"Which river is considered sacred in India?",o:["Narmada","Ganga","Godavari","Krishna"],a:1,w:"The Ganga (Ganges) river",op:"🏞️",tag:"Rivers"}
+  ],
+  history:[
+    {q:"First Prime Minister of India:",o:["Mahatma Gandhi","Jawaharlal Nehru","Sardar Patel","Dr. Rajendra Prasad"],a:1,w:"Jawaharlal Nehru was India's first PM",op:"🇮🇳",tag:"Indian History"},
+    {q:"In which year did India get independence?",o:["1942","1947","1950","1930"],a:1,w:"15 August 1947",op:"🎆",tag:"Freedom"},
+    {q:"Who is called the Father of the Nation?",o:["Subhas Chandra Bose","Mahatma Gandhi","Bhagat Singh","Sardar Patel"],a:1,w:"Mahatma Gandhi",op:"✌️",tag:"Leaders"},
+    {q:"Who built the Taj Mahal?",o:["Akbar","Shah Jahan","Aurangzeb","Humayun"],a:1,w:"Emperor Shah Jahan built it",op:"🕌",tag:"Monuments"},
+    {q:"Who wrote India's National Anthem?",o:["Bankim Chandra","Rabindranath Tagore","Sarojini Naidu","Premchand"],a:1,w:"Rabindranath Tagore wrote Jana Gana Mana",op:"🎵",tag:"Culture"},
+    {q:"Battle of Plassey took place in:",o:["1757","1857","1764","1707"],a:0,w:"Battle of Plassey was in 1757",op:"⚔️",tag:"Battles"},
+    {q:"First woman President of India:",o:["Indira Gandhi","Pratibha Patil","Sarojini Naidu","Kiran Bedi"],a:1,w:"Pratibha Patil (2007–2012)",op:"👩‍💼",tag:"Leaders"},
+    {q:"Who discovered America in 1492?",o:["Columbus","Vasco da Gama","Magellan","Cook"],a:0,w:"Christopher Columbus",op:"⛵",tag:"World History"}
+  ],
+  gk:[
+    {q:"National animal of India:",o:["Lion","Tiger","Elephant","Peacock"],a:1,w:"Royal Bengal Tiger",op:"🐅",tag:"National Symbols"},
+    {q:"How many states are in India?",o:["28","29","30","27"],a:0,w:"28 States and 8 Union Territories",op:"🗺️",tag:"India GK"},
+    {q:"Currency of India:",o:["Dollar","Rupee","Yen","Pound"],a:1,w:"Indian Rupee (₹)",op:"💰",tag:"General"},
+    {q:"National bird of India:",o:["Crow","Eagle","Peacock","Parrot"],a:2,w:"Indian Peacock",op:"🦚",tag:"National Symbols"},
+    {q:"How many players in a cricket team?",o:["9","10","11","12"],a:2,w:"11 players on the field",op:"🏏",tag:"Sports"},
+    {q:"UN headquarters is located in:",o:["London","New York","Geneva","Paris"],a:1,w:"New York City, USA",op:"🌐",tag:"World GK"},
+    {q:"How many days are in a leap year?",o:["364","365","366","367"],a:2,w:"366 days (Feb has 29 days)",op:"📅",tag:"General"},
+    {q:"Which festival is called the Festival of Lights?",o:["Holi","Diwali","Eid","Pongal"],a:1,w:"Diwali is the Festival of Lights",op:"🪔",tag:"Culture"}
+  ],
+  railway:[
+    {q:"Indian Railways started in which year?",o:["1853","1947","1900","1825"],a:0,w:"First train ran in 1853 (Bombay to Thana)",op:"🚂",tag:"Railway History"},
+    {q:"Headquarters of Indian Railways:",o:["Mumbai","New Delhi","Kolkata","Chennai"],a:1,w:"Rail Bhawan, New Delhi",op:"🏢",tag:"Railways"},
+    {q:"'Train 18' is the nickname of:",o:["Rajdhani","Shatabdi","Vande Bharat","Duronto"],a:2,w:"Vande Bharat Express was called Train 18",op:"🚄",tag:"Trains"},
+    {q:"Width of Broad Gauge in India:",o:["1.435 m","1.676 m","1.000 m","1.067 m"],a:1,w:"Broad gauge is 1.676 metres",op:"📏",tag:"Tracks"},
+    {q:"Which zone's headquarters is in Mumbai (CR)?",o:["Western Railway","Central Railway","Southern Railway","Northern Railway"],a:1,w:"CR = Central Railway (Mumbai)",op:"🗺️",tag:"Zones"},
+    {q:"Integral Coach Factory (ICF) is in:",o:["Kapurthala","Chennai","Varanasi","Raebareli"],a:1,w:"ICF is located in Chennai",op:"🏭",tag:"Production Units"},
+    {q:"Northern Railway (NR) headquarters is in:",o:["New Delhi","Lucknow","Jaipur","Kolkata"],a:0,w:"Northern Railway HQ is in New Delhi",op:"🧭",tag:"Zones"},
+    {q:"Rail Coach Factory (RCF) is in:",o:["Patiala","Kapurthala","Bela","Chennai"],a:1,w:"RCF is in Kapurthala, Punjab",op:"🏭",tag:"Production Units"}
+  ]
 };
 
-// ENGLISH: question, correct answer, 3 wrong answers, explanation
-const ENGLISH = [
-[
-["She ___ to school every day.","goes","go","going","gone","With he, she or it, the present simple verb takes -s or -es."],
-["What is the opposite of 'hot'?","cold","warm","big","dry","Cold is the opposite of hot."],
-["Choose the correct spelling.","because","becuase","becouse","becaus","The correct spelling is b-e-c-a-u-s-e."],
-["He eats ___ orange every morning.","an","a","many","two","Use 'an' before a vowel sound."],
-["What is the plural of 'child'?","children","childs","childrens","childes","Child has an irregular plural: children."],
-["They ___ playing cricket now.","are","is","am","was","Use 'are' with they."],
-["Which word means the same as 'happy'?","glad","sad","angry","tired","Glad and happy have similar meanings."],
-["The book is ___ the table.","on","of","to","from","Use 'on' for something resting on a surface."],
-["What is the past tense of 'go'?","went","goed","gone","going","Go is irregular: go, went, gone."],
-["This is my brother. ___ name is Ravi.","His","He","Him","Her","'His' shows that something belongs to a male."],
-["What is the opposite of 'early'?","late","fast","soon","first","Late is the opposite of early."],
-["Choose the correct sentence.","He does not like tea.","He do not like tea.","He not like tea.","He does not likes tea.","After 'does not', use the base verb: like."]
-],
-[
-["She has lived here ___ 2015.","since","for","from","by","Use 'since' with a starting point and 'for' with a length of time."],
-["Which word means the same as 'rapid'?","fast","slow","heavy","quiet","Rapid means very fast."],
-["Choose the correct spelling.","necessary","neccessary","necesary","neccesary","Necessary has one c and two s's."],
-["If it rains, we ___ at home.","will stay","stayed","would stayed","staying","For a likely future event: if + present, then will + verb."],
-["What is the opposite of 'ancient'?","modern","old","historic","large","Ancient means very old, so modern is its opposite."],
-["He is good ___ mathematics.","at","on","of","to","We say 'good at' a subject or skill."],
-["Each of the students ___ a book.","has","have","having","are","'Each' is singular, so use 'has'."],
-["This is the ___ building in the city.","tallest","taller","tall","most tall","Use the -est form to compare one thing with all the others."],
-["I ___ my homework yesterday.","finished","finish","have finished","finishing","Use the past simple with a finished time like yesterday."],
-["Which word means the same as 'brave'?","courageous","fearful","lazy","polite","Courageous means brave."],
-["I look forward to ___ you.","meeting","meet","met","meets","'Look forward to' is followed by the -ing form."],
-["The letter ___ by Ravi yesterday.","was written","wrote","is writing","has written","Past passive: was/were + past participle."]
-],
-[
-["Which word means the same as 'abundant'?","plentiful","scarce","tiny","absent","Abundant means available in large amounts."],
-["What is the opposite of 'transparent'?","opaque","clear","shiny","thin","You cannot see through something opaque."],
-["What does 'break the ice' mean?","make people feel relaxed","damage something","feel very cold","end a friendship","It means easing tension when people first meet."],
-["Hardly had I reached the station ___ the train left.","when","than","then","that","The pattern is 'hardly... when'."],
-["If I had known, I ___ you.","would have told","will tell","would told","had told","For an unreal past: if + had known, would have + past participle."],
-["Choose the correct spelling.","accommodation","accomodation","acommodation","accommodasion","Accommodation has a double c and a double m."],
-["A person who cannot read or write is ___.","illiterate","illegible","edible","literate","Illiterate means unable to read or write."],
-["He prefers tea ___ coffee.","to","than","from","by","We say 'prefer one thing to another'."],
-["The news ___ surprising.","was","were","are","have","'News' looks plural but takes a singular verb."],
-["What does 'once in a blue moon' mean?","very rarely","every night","very quickly","once a month","This idiom describes something that seldom happens."],
-["Which word means the same as 'reluctant'?","unwilling","eager","ready","pleased","Reluctant means not wanting to do something."],
-["Change to passive: 'They are building a bridge.'","A bridge is being built.","A bridge is built.","A bridge was being built.","A bridge has been built.","Present continuous passive: is/are being + past participle."]
-]
-];
+const TOTAL=8;
+let qs=[],idx=0,score=0,streak=0,wrong=[];
+const shuffle=a=>a.sort(()=>Math.random()-.5);
 
-// GRAMMAR: new sentences are made each time
-const PEOPLE = [["I",0],["You",0],["We",0],["They",0],["My parents",0],["The children",0],["My friends",0],
-  ["He",1],["She",1],["My brother",1],["Ravi",1],["The teacher",1],["My friend",1]];
-const who = () => { const [s, one] = pick(PEOPLE); return { s, one: !!one }; };
-const gram = (q, a, all, why) => ({ q, a, opts: shuffle(all), why });
-const whyS = (w, a) => w.one
-  ? `"${w.s}" is one person (he or she), so use "${a}".`
-  : `Use "${a}" with I, you, we, they and more than one person.`;
-
-const GRAMMAR = [
-[
-() => { const w = who(), a = w.one ? "doesn't" : "don't"; return gram(`${w.s} ___ ${pick(["drink tea", "live in Delhi", "play cricket", "eat meat", "speak French"])}.`, a, ["don't", "doesn't", "isn't", "not"], whyS(w, a)); },
-() => { const [s, one] = pick([["The train", 1], ["This bus", 1], ["The buses", 0], ["These trains", 0]]), a = one ? "doesn't" : "don't"; return gram(`${s} ___ ${pick(["stop here", "run on Sunday", "arrive before noon"])}.`, a, ["don't", "doesn't", "isn't", "not"], one ? `"${s}" is one thing (it), so use "doesn't".` : `"${s}" is more than one (they), so use "don't".`); },
-() => { const w = who(), a = w.one ? "has" : "have"; return gram(`${w.s} ___ ${pick(["a new phone", "two tickets", "a big house", "a red bag"])}.`, a, ["has", "have", "having", "to have"], whyS(w, a)); },
-() => { const w = who(), a = w.s === "I" ? "am" : w.one ? "is" : "are"; return gram(`${w.s} ___ ${pick(["ready", "at home", "very happy", "in the train"])}.`, a, ["am", "is", "are", "be"], "Use 'am' with I, 'is' with one person or thing, and 'are' with you, we, they and more than one."); },
-() => { const [n, a] = pick([["apple", "an"], ["umbrella", "an"], ["orange", "an"], ["egg", "an"], ["book", "a"], ["train", "a"], ["ticket", "a"], ["pencil", "a"]]); return gram(`This is ___ ${n}.`, a, ["a", "an", "am", "are"], "Use 'an' before a vowel sound and 'a' before other sounds."); }
-],
-[
-() => { const w = who(); return gram(`${w.s} ___ go to school yesterday.`, "didn't", ["didn't", "don't", "doesn't", "wasn't"], "Yesterday is in the past, so use 'didn't' with every subject."); },
-() => { const w = who(), a = w.one || w.s === "I" ? "was" : "were"; return gram(`${w.s} ___ ${pick(["at home", "late", "in Mumbai"])} yesterday.`, a, ["was", "were", "is", "are"], "Use 'was' with I, he, she and it. Use 'were' with you, we and they."); },
-() => { const [q, a] = pick([["The class starts ___ 6 o'clock.", "at"], ["The shop closes ___ 9 pm.", "at"], ["We have a test ___ Monday.", "on"], ["The match is ___ 5 March.", "on"], ["My birthday is ___ July.", "in"], ["She was born ___ 2005.", "in"]]); return gram(q, a, ["at", "on", "in", "of"], "Use 'at' for clock times, 'on' for days and dates, and 'in' for months and years."); },
-() => { const [t, a] = pick([["2015", "since"], ["Monday", "since"], ["January", "since"], ["five years", "for"], ["two months", "for"], ["a long time", "for"]]); return gram(`We have lived here ___ ${t}.`, a, ["since", "for", "from", "at"], "Use 'since' with a starting point and 'for' with a length of time."); }
-],
-[
-() => { const w = who(), [b, all, end] = pick([["go", ["go", "went", "goes", "going"], "to work"], ["eat", ["eat", "ate", "eats", "eating"], "breakfast"], ["see", ["see", "saw", "sees", "seeing"], "the train"], ["buy", ["buy", "bought", "buys", "buying"], "a ticket"]]); return gram(`${w.s} didn't ___ ${end}.`, b, all, `After "didn't", use the base verb: "${b}".`); },
-() => { const w = who(), a = w.one ? "has" : "have"; return gram(`${w.s} ___ already ${pick(["eaten lunch", "bought a ticket", "seen this film"])}.`, a, ["has", "have", "is", "are"], whyS(w, a)); },
-() => { const [q, a, n] = pick([["The box of apples ___ heavy.", "is", "box"], ["The list of names ___ long.", "is", "list"], ["The boys in the class ___ ready.", "are", "boys"], ["The seats in this coach ___ full.", "are", "seats"]]); return gram(q, a, ["is", "are", "am", "be"], `The main word is "${n}", so use "${a}".`); }
-]
-];
-
-// MATHS: new numbers are made each time
-function numQ(q, ans, why, pre = "", suf = "") {
-  const set = new Set([ans]);
-  while (set.size < 4) {
-    const step = ans < 20 ? 1 : ans < 200 ? pick([1, 2, 5, 10]) : pick([10, 20, 50]);
-    const v = ans + pick([-3, -2, -1, 1, 2, 3]) * step;
-    if (v > 0) set.add(v);
-  }
-  const show = v => pre + v + suf;
-  return { q, a: show(ans), opts: shuffle([...set]).map(show), why };
+function showBest(){
+  const b=localStorage.getItem("examExpressBest")||0;
+  $("bestScore").textContent=`🏆 Best Score: ${b}`;
 }
-
-const MATHS = [
-[
-() => { const a = rand(12, 89), b = rand(12, 89); return numQ(`${a} + ${b} = ?`, a + b, `${a} + ${b} = ${a + b}`); },
-() => { const b = rand(11, 49), c = rand(5, 50), a = b + c; return numQ(`${a} − ${b} = ?`, c, `Check: ${b} + ${c} = ${a}`); },
-() => { const a = rand(3, 12), b = rand(3, 12); return numQ(`${a} × ${b} = ?`, a * b, `${a} × ${b} = ${a * b}`); },
-() => { const b = rand(2, 12), c = rand(2, 12); return numQ(`${b * c} ÷ ${b} = ?`, c, `Check: ${b} × ${c} = ${b * c}`); }
-],
-[
-() => { const p = pick([5, 10, 15, 20, 25, 40, 50, 75]), n = rand(2, 20) * 20, r = p * n / 100; return numQ(`What is ${p}% of ${n}?`, r, `${p} × ${n} ÷ 100 = ${r}`); },
-() => { const m = rand(10, 40), d = rand(1, 5), e = rand(1, 5), n = [m - d, m + d + e, m - e]; return numQ(`Find the average of ${n.join(", ")}.`, m, `Add them to get ${3 * m}, then divide by 3 to get ${m}.`); },
-() => { const s = rand(4, 12) * 10, t = rand(2, 6); return numQ(`A train travels at ${s} km/h for ${t} hours. How far does it go?`, s * t, `Distance = speed × time = ${s} × ${t} = ${s * t} km`, "", " km"); },
-() => { const a = rand(2, 9), x = rand(2, 12), b = rand(1, 20), c = a * x + b; return numQ(`If ${a}x + ${b} = ${c}, what is x?`, x, `${c} − ${b} = ${a * x}, and ${a * x} ÷ ${a} = ${x}`); },
-() => { const a = rand(5, 30), b = rand(3, 9), c = rand(3, 9); return numQ(`${a} + ${b} × ${c} = ?`, a + b * c, `Multiply first: ${b} × ${c} = ${b * c}. Then add ${a} to get ${a + b * c}.`); }
-],
-[
-() => { const p = rand(5, 50) * 100, r = rand(2, 10), t = rand(2, 5), i = p * r * t / 100; return numQ(`Find the simple interest on ₹${p} at ${r}% per year for ${t} years.`, i, `P × R × T ÷ 100 = ${p} × ${r} × ${t} ÷ 100 = ₹${i}`, "₹"); },
-() => { const c = pick([100, 200, 400, 500]), p = pick([5, 10, 15, 20, 25]), s = c * (100 + p) / 100; return numQ(`An item is bought for ₹${c} and sold for ₹${s}. What is the profit percentage?`, p, `Profit = ₹${s - c}. ${s - c} ÷ ${c} × 100 = ${p}%`, "", "%"); },
-() => { const [a, b, t] = pick([[3, 6, 2], [6, 12, 4], [10, 15, 6], [12, 24, 8], [20, 30, 12], [4, 12, 3]]); return numQ(`A finishes a job in ${a} days and B in ${b} days. How long do they take together?`, t, `Time = (${a} × ${b}) ÷ (${a} + ${b}) = ${t} days`, "", " days"); },
-() => { const [a, b] = pick([[2, 3], [3, 5], [1, 4], [3, 4]]), k = rand(5, 20) * 10, t = (a + b) * k; return numQ(`₹${t} is divided in the ratio ${a}:${b}. What is the larger share?`, b * k, `One part = ${t} ÷ ${a + b} = ${k}. Larger share = ${b} × ${k} = ₹${b * k}`, "₹"); },
-() => { const s = pick([10, 15, 20, 25]), t = rand(6, 15), v = s * 18 / 5; return numQ(`A train ${s * t} m long passes a pole in ${t} seconds. What is its speed in km/h?`, v, `${s * t} ÷ ${t} = ${s} m/s. ${s} × 18/5 = ${v} km/h`, "", " km/h"); }
-]
-];
-
-const TOTAL = 10, SECONDS = [30, 45, 60];
-// How many questions of each type: [English, Grammar, Maths]
-const MIX = { mixed: [3, 3, 4], english: [6, 4, 0], grammar: [0, 10, 0], maths: [0, 0, 10] };
-let questions, index, score, wrong, timer, answered, level, subject;
-
-function makeUnique(makers, n) {
-  const seen = new Set(), out = [];
-  while (out.length < n) {
-    const item = pick(makers)();
-    if (!seen.has(item.q)) { seen.add(item.q); out.push(item); }
-  }
-  return out;
-}
-
-function buildQuestions() {
-  const [e, g, m] = MIX[subject];
-  const english = shuffle(ENGLISH[level]).slice(0, e).map(x => ({
-    q: x[0], a: x[1], opts: shuffle(x.slice(1, 5)), why: x[5]
-  }));
-  return shuffle([...english, ...makeUnique(GRAMMAR[level], g), ...makeUnique(MATHS[level], m)]);
-}
-
-function show(id) {
-  ["start", "game", "end"].forEach(s => $(s).classList.toggle("hide", s !== id));
-}
-
-const bestKey = () => `express-${$("subject").value}-${$("level").value}`;
-function getBest() { try { return Number(localStorage.getItem(bestKey())) || 0; } catch { return 0; } }
-function saveBest(v) { try { localStorage.setItem(bestKey(), v); } catch {} }
-function showBest() { $("best").textContent = `🏆 Best score: ${getBest()}/${TOTAL}`; }
-
-function startGame() {
-  subject = $("subject").value;
-  level = Number($("level").value);
-  questions = buildQuestions();
-  index = 0; score = 0; wrong = [];
-  show("game");
-  nextQuestion();
-}
-
-function updateStatus() {
-  $("count").textContent = `Question ${index + 1}/${TOTAL}`;
-  $("score").textContent = `Score: ${score}`;
-  $("train").style.left = `${score / TOTAL * 82}%`;
-}
-
-function nextQuestion() {
-  answered = false;
-  const item = questions[index];
-  updateStatus();
-  $("question").textContent = item.q;
-  $("options").innerHTML = "";
-  $("feedback").classList.add("hide");
-  $("nextBtn").classList.add("hide");
-  item.opts.forEach(o => {
-    const b = document.createElement("button");
-    b.textContent = o;
-    b.onclick = () => answer(o);
-    $("options").append(b);
-  });
-  clearInterval(timer);
-  $("clock").textContent = "";
-  if ($("timed").checked) {
-    let left = SECONDS[level];
-    $("clock").textContent = `⏱ ${left}`;
-    timer = setInterval(() => {
-      left--;
-      $("clock").textContent = `⏱ ${left}`;
-      if (left <= 0) answer(null);
-    }, 1000);
-  }
-}
-
-function answer(choice) {
-  if (answered) return;
-  answered = true;
-  clearInterval(timer);
-  const item = questions[index], correct = choice === item.a;
-  if (correct) score++; else wrong.push(item);
-  [...$("options").children].forEach(b => {
-    b.disabled = true;
-    if (b.textContent === item.a) b.classList.add("good");
-    else if (b.textContent === choice) b.classList.add("bad");
-  });
-  const start = correct ? "✅ Correct! " : choice === null ? `⏰ Time's up! The answer is: ${item.a} — ` : `❌ The answer is: ${item.a} — `;
-  $("feedback").textContent = start + item.why;
-  $("feedback").classList.remove("hide");
-  $("nextBtn").textContent = index === TOTAL - 1 ? "See result" : "Next";
-  $("nextBtn").classList.remove("hide");
-  updateStatus();
-  $("nextBtn").focus();
-}
-
-function endGame() {
-  show("end");
-  const isBest = score > getBest();
-  if (isBest) saveBest(score);
-  $("result").textContent = `You scored ${score}/${TOTAL}`;
-  $("message").textContent = (isBest ? "🏆 New best score! " : "") +
-    (score >= 8 ? "Excellent! Try a harder level next." : score >= 5 ? "Good work! Review your mistakes and try again." : "Keep practising. Read the explanations below, then try again.");
-  $("review").innerHTML = "";
-  wrong.forEach(w => {
-    const d = document.createElement("div");
-    d.className = "note";
-    d.textContent = `${w.q} → ${w.a} — ${w.why}`;
-    $("review").append(d);
-  });
-}
-
-$("startBtn").onclick = startGame;
-$("nextBtn").onclick = () => { index++; index < TOTAL ? nextQuestion() : endGame(); };
-$("againBtn").onclick = () => { showBest(); show("start"); };
-$("shareBtn").onclick = () => {
-  const text = `I scored ${score}/${TOTAL} on Exam Express! Can you beat me? ${location.href}`;
-  window.open("https://wa.me/?text=" + encodeURIComponent(text));
-};
-$("subject").onchange = $("level").onchange = showBest;
 showBest();
+
+function goHome(){
+  showBest();
+  $("quiz").classList.add("hidden");
+  $("end").classList.add("hidden");
+  $("home").classList.remove("hidden");
+}
+
+function start(sub){
+  const pool=sub==="mixed"?Object.values(bank).flat():bank[sub];
+  qs=shuffle([...pool]).slice(0,TOTAL);
+  idx=0;score=0;streak=0;wrong=[];
+  $("home").classList.add("hidden");
+  $("end").classList.add("hidden");
+  $("quiz").classList.remove("hidden");
+  showQ();
+}
+
+function showQ(){
+  const q=qs[idx];
+  $("qnum").textContent=`Q ${idx+1}/${qs.length}`;
+  $("score").textContent=score;
+  $("streak").textContent=streak;
+  $("train").style.left=Math.round((idx/qs.length)*85)+"%";
+  $("bigOp").textContent=q.op;
+  $("opTag").textContent=q.tag;
+  $("q").textContent=q.q;
+  $("explain").classList.add("hidden");
+  $("nextBtn").classList.add("hidden");
+
+  const box=$("opts");
+  box.innerHTML="";
+  const opts=shuffle(q.o.map((text,i)=>({text,ok:i===q.a})));
+  opts.forEach((opt,i)=>{
+    const b=document.createElement("button");
+    b.className="opt";
+    b.dataset.ok=opt.ok?"1":"0";
+    b.textContent=String.fromCharCode(65+i)+") "+opt.text;
+    b.onclick=()=>pick(b,opt.ok);
+    box.appendChild(b);
+  });
+}
+
+function popMsg(txt){
+  const p=$("pop");
+  p.textContent=txt;
+  p.classList.remove("showPop");
+  void p.offsetWidth;
+  p.classList.add("showPop");
+}
+
+function pick(btn,ok){
+  const q=qs[idx];
+  [...$("opts").children].forEach(b=>{
+    b.onclick=null;
+    if(b.dataset.ok==="1") b.classList.add("correct");
+  });
+  if(ok){
+    score+=10+(streak>=2?5:0);
+    streak++;
+    popMsg(streak>=3?"🔥🔥 STREAK +15!":"⭐ +10!");
+    $("explain").textContent="✅ Correct! "+q.w;
+  }else{
+    btn.classList.add("wrong");
+    streak=0;
+    wrong.push(q);
+    popMsg("❌ Oops!");
+    $("explain").textContent="💡 "+q.w;
+  }
+  $("explain").classList.remove("hidden");
+  $("score").textContent=score;
+  $("streak").textContent=streak;
+  $("train").style.left=Math.round(((idx+1)/qs.length)*85)+"%";
+  $("nextBtn").classList.remove("hidden");
+}
+
+$("nextBtn").onclick=()=>{
+  idx++;
+  if(idx<qs.length) showQ();
+  else endGame();
+};
+
+function endGame(){
+  $("quiz").classList.add("hidden");
+  $("end").classList.remove("hidden");
+  const prev=Number(localStorage.getItem("examExpressBest")||0);
+  if(score>prev) localStorage.setItem("examExpressBest",score);
+  $("result").textContent=`🚉 Arrived! Score: ${score} 🏆`;
+  $("message").textContent=score>=70?"🌟 Superstar! Amazing job!":score>=40?"👍 Great ride! Keep practicing!":"📚 Good try! Check the tips below!";
+  const r=$("review");
+  r.innerHTML=wrong.length?"<h3 style='margin-bottom:6px'>📖 Learn from mistakes:</h3>":"<p style='text-align:center'>🎉 Zero mistakes — perfect round!</p>";
+  wrong.forEach(w=>{
+    const d=document.createElement("div");
+    d.className="note";
+    d.textContent=`${w.op} ${w.q} → ✅ ${w.o[w.a]} (${w.w})`;
+    r.appendChild(d);
+  });
+}
+
+$("shareBtn").onclick=()=>{
+  const text=`🚂 I scored ${score} points on Exam Express! Can you beat me? Play here: https://kallempudimanikanta11-byte.github.io/Exam-express-/`;
+  window.open("https://wa.me/?text="+encodeURIComponent(text));
+};
 </script>
 </body>
 </html>
